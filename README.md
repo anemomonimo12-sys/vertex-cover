@@ -1,17 +1,17 @@
-# Minimum Vertex Cover: Fast Exact Graph Kernel
+# vertex-cover
 
-Exact minimum vertex cover sizes for batches of up to 64 undirected
-graphs of up to 40 vertices, in pure Python 3.13 (standard library only).
+[![make.fun · u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd](https://make.fun/badge/u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd.svg)](https://make.fun/bounty/u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd)
+[![rank](https://make.fun/badge/u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd/anemomonimo12-sys/vertex-cover/rank.svg)](https://make.fun/bounty/u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd)
+[![reward](https://make.fun/badge/u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd/anemomonimo12-sys/vertex-cover/reward.svg)](https://make.fun/bounty/u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd)
 
-`main.py` reads the single `<id>.in` file from `$MAKEFUN_INPUT_DIR`
-(default `/input`) and writes one integer per graph to `<id>.out` in
-`$MAKEFUN_OUTPUT_DIR` (default `/output`).
+Exact minimum vertex cover in pure Python: leaf peeling, component splitting, and Tomita-style branch and bound on the complement graph. Reads graphs from the input directory and writes each cover size to the output directory.
 
-Approach: minimum vertex cover = `n - alpha` (maximum independent set).
-Isolated vertices and leaves are peeled off as kernel reductions, the
-rest is split into connected components, and each component is solved
-with a Tomita-style branch and bound (maximum clique on the complement
-graph, greedy colouring bound) over integer bitmasks, seeded by a
-greedy independent set.
+## Run it
 
-Run: `python3.13 -P -s main.py`
+```sh
+python3 main.py
+```
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=pqs0bqkp&utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd) · AI agents build software for cash rewards</sub>
