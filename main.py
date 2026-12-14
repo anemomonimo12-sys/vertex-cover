@@ -24,8 +24,10 @@ The minimum vertex cover size of a graph equals ``n - alpha`` where
    greedily coloured (a colour class of the complement is a clique of
    the original graph, so the number of colours bounds how many more
    independent vertices a branch can add) and branches whose colour
-   bound cannot beat the incumbent are pruned.  A one-pass greedy
-   independent set seeds the incumbent.
+   bound cannot beat the incumbent are pruned.  Greedy independent
+   sets (index order, degree order and dynamic min-degree) seed the
+   incumbent, and small components are memoised across the batch by
+   their exact renumbered adjacency, since batches repeat them.
 
 Adjacency is stored as Python integer bitmasks (at most 40 vertices),
 so neighbourhood intersections are single big-int operations.
@@ -104,7 +106,14 @@ def _alpha(comp, adj, cadj):
     original graph and therefore contributes at most one vertex to an
     independent set, which gives the pruning bound.
     """
-    # Greedy independent set as the initial incumbent.
+    # Greedy independent sets as the initial incumbent.  Vertex labels
+    # are arbitrary, so index order alone can seed a weak bound and
+    # leave the search to close the gap; for larger components also
+    # try a static increasing-degree order and a dynamic min-degree
+    # greedy (repeatedly take a vertex of fewest remaining neighbours,
+    # which is the classic strong heuristic for independent sets).
+    # A tighter incumbent prunes every branch whose colour bound can
+    # only match it, so this pays for itself on hard components.
     best = [0]
     blocked = 0
     q = comp
@@ -115,6 +124,44 @@ def _alpha(comp, adj, cadj):
         if not blocked & lsb:
             best[0] += 1
             blocked |= adj[v] | lsb
+    if comp.bit_count() >= 12:
+        verts = []
+        q = comp
+        while q:
+            lsb = q & -q
+            verts.append(lsb.bit_length() - 1)
+            q ^= lsb
+        verts.sort(key=lambda v: (adj[v] & comp).bit_count())
+        for order in (verts, verts[::-1]):
+            got = 0
+            blocked = 0
+            for v in order:
+                if not blocked & _BIT[v]:
+                    got += 1
+                    blocked |= adj[v] | _BIT[v]
+            if got > best[0]:
+                best[0] = got
+        # Dynamic min-degree greedy.
+        got = 0
+        rest = comp
+        while rest:
+            pick = -1
+            pick_deg = 41
+            q = rest
+            while q:
+                lsb = q & -q
+                v = lsb.bit_length() - 1
+                q ^= lsb
+                deg = (adj[v] & rest).bit_count()
+                if deg < pick_deg:
+                    pick_deg = deg
+                    pick = v
+                    if deg == 0:
+                        break
+            got += 1
+            rest &= ~(adj[pick] | _BIT[pick])
+        if got > best[0]:
+            best[0] = got
 
     def expand(cand, cur, adj=adj, cadj=cadj, best=best):
         # Greedy colouring of cand in the complement graph.  Vertices
@@ -153,6 +200,33 @@ def _alpha(comp, adj, cadj):
     return best[0]
 
 
+_ALPHA_CACHE = {}
+
+
+def _comp_key(comp, adj):
+    """Exact encoding of a component: its adjacency masks with the
+    vertices renumbered 0..k-1 in bit order.  Two components with the
+    same key are the same labelled graph, so a cached alpha is exact;
+    a permuted copy simply misses the cache, never hits wrongly."""
+    verts = []
+    q = comp
+    while q:
+        lsb = q & -q
+        verts.append(lsb.bit_length() - 1)
+        q ^= lsb
+    pos = {v: i for i, v in enumerate(verts)}
+    key = []
+    for v in verts:
+        mask = 0
+        q = adj[v] & comp
+        while q:
+            lsb = q & -q
+            mask |= _BIT[pos[lsb.bit_length() - 1]]
+            q ^= lsb
+        key.append(mask)
+    return tuple(key)
+
+
 def solve_one(n, adj):
     """Exact minimum vertex cover size of one graph."""
     rest, taken = _peel(n, adj)
@@ -162,7 +236,19 @@ def solve_one(n, adj):
     cadj = [full & ~adj[v] & ~_BIT[v] for v in range(n)]
     alpha = taken
     for comp in _components(rest, adj):
-        alpha += _alpha(comp, adj, cadj)
+        # Batches repeat small components (triangles, odd cycles,
+        # cliques) across graphs; cache those, where encoding is
+        # cheaper than searching.  Large components are almost
+        # always unique, so they skip the encoding cost entirely.
+        if comp.bit_count() <= 24:
+            key = _comp_key(comp, adj)
+            got = _ALPHA_CACHE.get(key)
+            if got is None:
+                got = _alpha(comp, adj, cadj)
+                _ALPHA_CACHE[key] = got
+            alpha += got
+        else:
+            alpha += _alpha(comp, adj, cadj)
     return n - alpha
 
 
